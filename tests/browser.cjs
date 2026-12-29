@@ -28,6 +28,13 @@ const assert = require("node:assert/strict");
       await p.locator(".row").first().click();
       await p.waitForSelector("#lane");
       await snap("detail");
+      assert.ok(await p.isVisible("#detail:modal"));
+      assert.equal(await p.isVisible("#filterButton"), width < 700);
+      const title = await p.innerText("#detail h2");
+      await p.click("#detail .close");
+      await p.waitForSelector("#detail h2", { state: "detached" });
+      await p.locator(".row").first().click();
+      assert.equal(await p.innerText("#detail h2"), title);
       await p.selectOption("#lane", "Doing");
       await p.waitForFunction(
         () =>

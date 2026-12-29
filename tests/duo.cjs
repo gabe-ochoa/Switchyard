@@ -38,7 +38,7 @@ const sizes = [
         [
           document.documentElement,
           ...document.querySelectorAll(
-            "dialog[open],.row,#filters,.foot,.providers,.actions,.board,.grid,header,nav",
+            "dialog[open],.row,#filters,.foot,.providers,.actions,.board,.grid,header,nav,meter",
           ),
         ]
           .filter((el) => el.scrollWidth > el.clientWidth + 1)
@@ -107,6 +107,10 @@ const sizes = [
       await p.tap("#modal .close");
       await p.tap("#detail .close");
       await p.waitForSelector("#detail h2", { state: "detached" });
+      await p.locator(".row").first().tap();
+      await p.waitForSelector("#lane");
+      await p.tap("#detail .close");
+      await p.waitForSelector("#detail h2", { state: "detached" });
       for (const view of ["work", "pulls", "usage", "sessions"]) {
         await p.tap('[href="#' + view + '"]');
         await p.waitForSelector("nav a.on[href='#" + view + "']");
@@ -145,6 +149,47 @@ const sizes = [
     await resize(669, 867);
     await p.waitForSelector("#detail[open]:not(:modal)");
     await p.tap('[href="#work"]');
+    await p.waitForSelector("#detail", { state: "hidden" });
+    await p.tap('[href="#sessions"]');
+    await p.waitForSelector(".row");
+    const first = p.locator(".row").first(),
+      second = p.locator(".row").nth(1);
+    const delayed = "**/api/session/" + (await first.getAttribute("data-open"));
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    await p.route(
+      delayed,
+      async (r) => {
+        await gate;
+        await r.continue();
+      },
+      { times: 1 },
+    );
+    const pending = p.waitForRequest(delayed);
+    await first.tap();
+    await pending;
+    await second.tap();
+    await p.waitForSelector("#lane");
+    const finished = p.waitForResponse(delayed);
+    release();
+    await (await finished).finished();
+    await p.tap("#sync");
+    await p.waitForSelector("#toast:not(:empty)");
+    assert.equal(
+      await p.innerText("#detail h2"),
+      await second.locator(".title").textContent(),
+    );
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#detail h2", { state: "detached" });
+    await first.tap();
+    await p.tap("#question");
+    await p.fill("textarea", "Preserve on hash navigation");
+    await p.evaluate(() => (location.hash = "usage"));
+    await p.waitForSelector("meter");
+    assert.equal(await p.inputValue("textarea"), "Preserve on hash navigation");
+    await p.tap("#modal .close");
     await p.waitForSelector("#detail", { state: "hidden" });
     assert.deepEqual(errors, []);
     console.log("fold continuity ok");

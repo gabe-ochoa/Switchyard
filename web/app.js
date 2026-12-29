@@ -141,7 +141,11 @@ const top = (title) =>
 // Safari can shrink the visual viewport without resizing the page when typing.
 function fitSheet() {
   const v = window.visualViewport;
-  if (!v || v.scale !== 1) return;
+  if (!v || v.scale !== 1) {
+    modal.style.removeProperty("--visible-height");
+    modal.style.removeProperty("--visual-top");
+    return;
+  }
   modal.style.setProperty("--visible-height", v.height + "px");
   modal.style.setProperty("--visual-top", v.offsetTop + "px");
 }
@@ -775,7 +779,7 @@ async function receipt(id) {
 }
 function route() {
   selection++;
-  if (detail.open && !modal.open) detail.close();
+  if (detail.open) detail.close();
   tab =
     Object.keys(views).find((k) => location.hash === "#" + k.toLowerCase()) ||
     "Sessions";
@@ -849,6 +853,7 @@ for (const d of [detail, modal]) {
     if (d === detail) {
       selection++;
       current = "";
+      detailVersion = "";
       markSelection();
     } else if (detail.open) layoutDetail();
     if (d.contains($("#toast"))) document.body.append($("#toast"));
@@ -860,6 +865,7 @@ for (const d of [detail, modal]) {
 }
 window.onhashchange = route;
 document.onkeydown = (e) => {
+  if (e.isComposing || e.defaultPrevented) return;
   if (
     e.key === "Escape" &&
     !modal.open &&

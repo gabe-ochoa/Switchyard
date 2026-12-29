@@ -28,6 +28,8 @@ Open [the demo](http://127.0.0.1:8766) on the same computer. Pick **Needs input*
 
 [Set up private access](docs/setup.md) on a Mac running Tailscale. The service runs under your login. It reads recent local transcripts and checks for changes every six seconds. The phone refreshes every eight seconds while the page is visible.
 
+On a small screen, tap **Filters** to choose an agent or host. Open a session and unfold your iPhone Duo to [see the list beside the conversation](docs/images/duo.png). **Ask list** uses the filtered sessions. **Ask AI** in the conversation uses that session alone.
+
 | Question | Where to look |
 | --- | --- |
 | Which agent needs me? | **Sessions** shows recent work. Filter by machine or agent, search a branch, or include automated jobs. |
