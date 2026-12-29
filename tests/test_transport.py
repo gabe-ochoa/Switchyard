@@ -140,3 +140,35 @@ class Transport(unittest.TestCase):
                 }.issubset(args)
             )
             self.assertNotIn("--resume", args)
+
+    def test_busy_then_resend(self):
+        import time
+        import uuid
+
+        app = self.s.app
+        key = app.fleet.snapshot()[0][0]["id"]
+        ids = [key]
+        q = {
+            "ids": ids,
+            "model": "Claude/default",
+            "question": "Ready?",
+            "confirmed": True,
+            "request": str(uuid.uuid4()),
+            "version": app.api("/api/preview", {"ids": ids})["version"],
+        }
+        app.db.claim("earlier", key, "digest")
+        status, body = self.request("/api/ask", body=q)
+        self.assertEqual(status, 409)
+        self.assertTrue(json.loads(body)["rejected"])
+        self.assertIsNone(app.db.receipt(q["request"]))
+        app.db.update("earlier", "finished", "test")
+        q["request"] = str(uuid.uuid4())
+        self.assertEqual(self.request("/api/ask", body=q)[0], 200)
+        for _ in range(100):
+            if app.db.receipt(q["request"])["status"] == "finished":
+                break
+            time.sleep(0.01)
+        self.assertEqual(app.db.receipt(q["request"])["status"], "finished")
+        status, body = self.request("/api/ask", body=dict(q, model="Claude/opus"))
+        self.assertEqual(status, 409)
+        self.assertNotIn("rejected", json.loads(body))

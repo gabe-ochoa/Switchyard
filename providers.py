@@ -103,9 +103,11 @@ def google_clean():
 def gemini_models():
     global _google
     now = time.monotonic()
-    if now < _google[0] or not LOCK.acquire(blocking=False):
+    if now < _google[0] or not LOCK.acquire(timeout=0 if _google[1] else 5):
         return _google[1]
     try:
+        if time.monotonic() < _google[0]:
+            return _google[1]
         try:
             if not google_clean():
                 return ()

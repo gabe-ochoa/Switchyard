@@ -125,7 +125,7 @@ async function api(path, body) {
   const x = await r.json();
   if (!r.ok)
     throw Object.assign(Error(x.error || "Request failed."), {
-      status: r.status,
+      rejected: x.rejected === true && [400, 409].includes(r.status),
     });
   return x;
 }
@@ -650,8 +650,8 @@ async function ask(rows, fork = false) {
     }
     choices.forEach((b) => (b.onclick = () => select(b.dataset.family)));
     select(models[0].split("/")[0]);
-    const request = crypto.randomUUID();
     button.onclick = async () => {
+      const request = crypto.randomUUID();
       const question = field.value.trim();
       if (!question) return field.focus();
       const model = currentModel();
@@ -673,7 +673,7 @@ async function ask(rows, fork = false) {
         });
         if (button.isConnected && modal.open) receipt(request);
       } catch (error) {
-        if (error.status === 400 || error.status === 409) {
+        if (error.rejected) {
           if (sessionStorage.getItem("last") === request) {
             if (previous) sessionStorage.setItem("last", previous);
             else sessionStorage.removeItem("last");

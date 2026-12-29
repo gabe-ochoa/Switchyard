@@ -31,6 +31,10 @@ class Conflict(Exception):
     pass
 
 
+class Rejected(Conflict):
+    """A new request was refused before a job was recorded."""
+
+
 class Store:
     def __init__(self, path):
         self.path = path
@@ -106,7 +110,7 @@ class Store:
                 "SELECT 1 FROM jobs WHERE target=? AND status IN ('claimed','running')",
                 (target,),
             ).fetchone():
-                raise Conflict("An answer is already in progress.")
+                raise Rejected("An answer is already in progress.")
             db.execute(
                 "INSERT INTO jobs VALUES(?,?,?,'claimed','',?)",
                 (rid, target, body, int(time.time())),
@@ -445,7 +449,10 @@ class App:
             prior = self.db.receipt(rid, body)
             if prior:
                 return prior
-            self.check(rows, q)
+            try:
+                self.check(rows, q)
+            except Conflict as e:
+                raise Rejected(str(e)) from e
             if self.db.claim(
                 rid, q["ids"][0] if len(q["ids"]) == 1 else "group", body, q["model"]
             ):
@@ -522,13 +529,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if data is not None
                 else self.reply(404, {"error": "Unavailable."})
             )
+        except Rejected as e:
+            self.reply(409, {"error": str(e), "rejected": True})
         except Conflict as e:
             self.reply(409, {"error": str(e)})
         except SensitiveQuestion:
             self.reply(
                 400,
                 {
-                    "error": "Possible credential in question. Remove secret values or rephrase labels such as token or password."
+                    "rejected": True,
+                    "error": "Possible credential in question. Remove secret values or rephrase labels such as token or password.",
                 },
             )
         except (ValueError, KeyError, TypeError, RecursionError):

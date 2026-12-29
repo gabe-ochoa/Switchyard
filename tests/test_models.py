@@ -361,3 +361,26 @@ class Models(unittest.TestCase):
             self.assertEqual(scan(self.home, {}), [])
             (self.home / ".gemini/settings.json").write_text('{"hooks":{"x":true}}')
             self.assertFalse(p.google_clean())
+
+    def test_concurrent_cold_catalog(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+
+        import providers as p
+
+        def slow(*args, **kwargs):
+            time.sleep(0.08)
+            return "gemini-test-high  Example"
+
+        with (
+            patch.object(p, "_google", (0, ())),
+            patch.object(Path, "home", return_value=self.home),
+            patch.object(p, "executable", return_value="agy"),
+            patch.object(p.subprocess, "check_output", side_effect=slow) as cli,
+            ThreadPoolExecutor(2) as pool,
+        ):
+            futures = [pool.submit(p.gemini_models) for _ in range(2)]
+            self.assertEqual([f.result() for f in futures], [("gemini-test-high",)] * 2)
+            self.assertEqual(cli.call_count, 1)
+            self.assertEqual(p.unavailable(p.DEMO), {})
+            self.assertIn("Gemini", p.unavailable(["Claude/default"]))

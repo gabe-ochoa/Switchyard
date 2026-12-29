@@ -44,9 +44,11 @@ const assert = require("node:assert/strict");
       );
       assert.equal(await p.innerText("#send"), "Send to " + family);
       await snap("chooser");
+      await p.evaluate(() => sessionStorage.setItem("last", "previous"));
       await p.route(
         "**/api/ask",
-        (r) => r.fulfill({ status: 409, json: { error: "Busy" } }),
+        (r) =>
+          r.fulfill({ status: 409, json: { error: "Busy", rejected: true } }),
         { times: 1 },
       );
       await p.fill("textarea", "Try this");
@@ -54,6 +56,10 @@ const assert = require("node:assert/strict");
       await p.waitForSelector("#send:enabled");
       assert.equal(await p.innerText(".errorText"), "Busy");
       assert.equal(await p.isEnabled("#model"), true);
+      assert.equal(
+        await p.evaluate(() => sessionStorage.getItem("last")),
+        "previous",
+      );
       await p.fill("textarea", "What is ready?");
       await p.click("#send");
       await p.waitForSelector("#answer .bubble");
