@@ -36,7 +36,7 @@ Open [the demo](http://127.0.0.1:8766) on the same computer. Pick **Needs input*
 | Which PR was that? | **Pulls** collects GitHub links mentioned in sessions. A mention alone tells you nothing about authorship or merge status. |
 | What did the runs cost? | **Usage** shows token counts and cost estimates where the agent recorded them. Each card shows how many sessions reported data. |
 
-Open **Ask AI** and pick Codex, Claude or Gemini. Choose the model and check the excerpts before sending them to the selected provider. You can ask Codex about a Claude session or Gemini about a Codex session. If a request fails, Switchyard never redirects it to another provider. **Fork in Claude** uses the full saved history of an eligible local Claude session. Live terminal input and approvals stay in the original client.
+Open [**Ask AI**](docs/images/models.png) and pick Codex, Claude or Gemini. Choose the model and check the excerpts before sending them to the selected provider. You can ask Codex about a Claude session or Gemini about a Codex session. If a request fails, Switchyard never redirects it to another provider. **Fork in Claude** uses the full saved history of an eligible local Claude session. Live terminal input and approvals stay in the original client.
 
 Switchyard infers agent states from log events. A question can look like a request for input. A working session with no log updates for 15 minutes becomes uncertain. See [data coverage and privacy](docs/setup.md#data-coverage-and-privacy) before connecting real histories.
 
