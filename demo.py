@@ -23,7 +23,7 @@ def seed(fleet, db):
             "I added shortcuts for playback and frame stepping. I’m checking focus behavior inside the inspector.",
         ),
         (
-            "Claude",
+            "Gemini",
             "Retry failed webhook deliveries",
             "relay",
             "working",
@@ -99,9 +99,12 @@ def seed(fleet, db):
                 "branch": branch,
                 "updated": int(time.time())
                 - [18, 24, 57, 263, 820, 1200, 2600, 3120, 4800][i],
-                "model": {"Claude": "Claude Opus", "Codex": "GPT", "Cursor": "Auto"}[
-                    agent
-                ],
+                "model": {
+                    "Claude": "Claude Opus",
+                    "Codex": "GPT",
+                    "Cursor": "Auto",
+                    "Gemini": "Gemini",
+                }[agent],
                 "uid": "",
                 "partial": False,
                 "automated": i == 8,

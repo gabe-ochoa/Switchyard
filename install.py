@@ -43,7 +43,7 @@ root.mkdir(mode=0o700, exist_ok=True, parents=True)
 if root.is_symlink() or root.stat().st_mode & 0o077:
     sys.exit("Expected private directory")
 dest.mkdir(mode=0o700)
-for file in ("collector.py", "proxy.py", "switchyard.py"):
+for file in ("collector.py", "providers.py", "proxy.py", "switchyard.py"):
     shutil.copyfile(src / file, dest / file)
 shutil.copytree(src / "web", dest / "web")
 (dest / "REVISION").write_text(sha)

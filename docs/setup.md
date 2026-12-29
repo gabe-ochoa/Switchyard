@@ -7,7 +7,7 @@ Start with the [demo](../README.md#try-it). Live mode reads private conversation
 The current installer expects an Apple Silicon Mac with Command Line Tools, Python at `/usr/bin/python3` and the root-owned Homebrew daemon at `/opt/homebrew/opt/tailscale/bin/tailscaled`. The App Store version and other daemon paths are unsupported. The proxy check rejects connections when it cannot verify the process. Keep the Mac awake and sign in again after a reboot.
 
 1. Check `tailscale status` and `tailscale serve status`. Find the login used by the phone and the full DNS name for the Mac. Confirm HTTPS port 8443 is free. Tailscale HTTPS certificates can put the device DNS name in public certificate transparency records.
-2. Run `make doctor` in a clean Git checkout. It scans local histories and prints counts and CLI availability. The optional Claude features use the existing login and expect `~/.local/bin/claude`.
+2. Run `make doctor` in a clean Git checkout. It scans local histories, lists model choices and may query the signed-in Google model catalog.
 3. Replace the example login and hostname below with yours. Install as the signed-in user.
 
 ```sh
@@ -27,11 +27,21 @@ tailscale serve status
 
 Optional SSH peers require an existing, verified SSH alias and a compatible Python 3 interpreter. Add `--host ALIAS` for each trusted peer during installation. The collector runs over SSH without installing a service on the peer. Failed polls leave the last snapshot read-only until the next successful scan.
 
+## Choose an answer model
+
+Open Ask AI on a session or filtered list. Choose a provider and model, review the exact excerpts, then send. The app uses your existing account on the Mac. The CLI must be installed in `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`. A listed model may still require login or available quota.
+
+* Codex reads visible GPT models from the local Codex catalog. Open Codex first if the catalog is missing.
+* Claude offers the CLI default, Sonnet and Opus. Full-history forks always use Claude.
+* Gemini uses Google's Antigravity CLI (`agy`). The list comes from `agy models`. The adapter requires a subscription configuration without custom agents, hooks, MCP servers or plugins. It disables paid credit fallback. Reading Gemini CLI history does not require Antigravity.
+
+The session filter controls which conversations you see. The model picker controls where you send the selected excerpts. Errors never trigger an automatic switch to another provider.
+
 ## Data coverage and privacy
 
-Switchyard reads up to 60 recent JSONL files per provider. It supports Claude Code and Codex. Cursor support has only been tested with fixtures. Large files use a bounded head and tail. A session shows up to 24 messages of 4,000 characters each. Tool payloads, reasoning and sidechain messages are excluded. Redaction catches some credential formats and can miss secrets. Check the preview before sharing text with Claude.
+Switchyard reads up to 60 recent files per source. It supports Claude Code, Codex, Antigravity transcripts and Gemini CLI chat files. It skips Codex automatic review threads and reads one primary Antigravity transcript per chat. Large Gemini CLI JSON files over 6 MiB are skipped. Cursor support has only been tested with fixtures. Large files use a bounded head and tail. A session shows up to 24 messages of 4,000 characters each. Tool payloads, reasoning and sidechain messages are excluded. Redaction catches some credential formats and can miss secrets. Check the preview before sharing text with Claude.
 
-Questions can include up to eight sessions. A fork includes the full saved Claude context, including tool history outside the preview. The app disables tools and session persistence for its Claude turn. The provider may still retain data under your account terms.
+Questions can include up to eight sessions. A fork includes the full saved Claude context, including tool history outside the preview. Claude uses a separate turn without tools or session persistence. Codex runs an ephemeral read-only turn. Antigravity stores local history for Gemini questions. Switchyard hides its own Antigravity helper turns from the list. The provider may still retain data under your account terms.
 
 The service keeps recent conversations in memory. The board, request hashes and answer receipts live in SQLite under `~/.local/share/switchyard`. Answers remain on disk. The browser stores the latest request ID in the tab. Reopen the last answer from the host menu if you lose a response. The hub never automatically retries a request with an uncertain outcome.
 

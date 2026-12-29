@@ -121,7 +121,10 @@ class Transport(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             answer("question", "bad id")
-        with patch("switchyard.subprocess.Popen") as run:
+        with (
+            patch("providers.executable", return_value="/bin/claude"),
+            patch("providers.subprocess.Popen") as run,
+        ):
             proc = run.return_value.__enter__.return_value
             proc.communicate.return_value = (b"OK", None)
             proc.returncode = 0

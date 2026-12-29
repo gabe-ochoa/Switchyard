@@ -84,6 +84,21 @@ def read_session(path, agent):
         if not messages or item != messages[-1]:
             messages.append(item)
 
+    agy = agent == "Gemini" and path.name == "transcript.jsonl"
+    if agy:
+        uid = path.parents[2].name
+        cwd = "Antigravity"
+    if agent == "Gemini" and path.suffix == ".json":
+        if clipped:
+            return
+        try:
+            doc = json.loads(raw)
+            uid = doc.get("sessionId", "")
+            cwd = path.parents[1].name
+            lines = [json.dumps(i) for i in doc["messages"]]
+            bad = False
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            return
     for line in lines:
         if not line.strip():
             continue
@@ -92,7 +107,67 @@ def read_session(path, agent):
             t = d.get("type")
             p = d.get("payload") or {}
             k = p.get("type")
+            if agent == "Gemini":
+                # Only explicit human input and answer text. Ignore tool, thought and system events.
+                if agy:
+                    if t == "USER_INPUT" and d.get("source") == "USER_EXPLICIT":
+                        match = re.match(
+                            r"^\s*<USER_REQUEST>(.*?)</USER_REQUEST>",
+                            d.get("content", ""),
+                            re.DOTALL,
+                        )
+                        if match:
+                            text = match[1].strip()
+                            if text.startswith("Switchyard detached question."):
+                                return
+                            add("user", text)
+                            status = "working"
+                    elif t == "PLANNER_RESPONSE" and d.get("source") == "MODEL":
+                        model = d.get("model") or model
+                        if not d.get("tool_calls"):
+                            add("assistant", d.get("content"))
+                        if "input_tokens" in d and "output_tokens" in d:
+                            counts[d.get("step_index", digest(line))] = int(
+                                d["input_tokens"]
+                            ) + int(d["output_tokens"])
+                        status = (
+                            "idle"
+                            if d.get("status") == "DONE" and not d.get("tool_calls")
+                            else "working"
+                        )
+                    if d.get("status") in ("ERROR", "CANCELED"):
+                        status = "error"
+                else:
+                    uid = d.get("sessionId") or uid
+                    cwd = path.parents[1].name
+                    if t not in ("user", "gemini"):
+                        continue
+                    text = d.get("content", "")
+                    if isinstance(text, list):
+                        text = "\n".join(
+                            i["text"]
+                            for i in text
+                            if isinstance(i, dict)
+                            and isinstance(i.get("text"), str)
+                            and not i.get("thought")
+                        )
+                    add("user" if t == "user" else "assistant", text)
+                    if t == "gemini":
+                        model = d.get("model") or model
+                        total = (d.get("tokens") or {}).get("total")
+                        if isinstance(total, int):
+                            counts[d.get("id") or digest(line)] = total
+                    status = "working" if t == "user" or d.get("toolCalls") else "idle"
+                continue
             if t == "session_meta":
+                src = p.get("source")
+                sub = src.get("subagent") if isinstance(src, dict) else None
+                if agent == "Codex" and (
+                    p.get("thread_source") == "guardian_review"
+                    or isinstance(sub, dict)
+                    and sub.get("other") == "guardian"
+                ):
+                    return
                 uid = p.get("id", "")
                 cwd = p.get("cwd", "")
                 branch = (p.get("git") or {}).get("branch", "")
@@ -208,7 +283,7 @@ def read_session(path, agent):
     return {
         "key": key,
         "uid": uid
-        if isinstance(uid, str) and UUID.fullmatch(uid) and uid in path.stem
+        if isinstance(uid, str) and UUID.fullmatch(uid) and (uid in path.stem or agy)
         else "",
         "title": title or messages[0]["text"][:110],
         "project": clean(project)[:90],
@@ -234,6 +309,12 @@ def scan(home, cache):
         ("Codex", ".codex/sessions", "*/*/*/*.jsonl"),
         ("Claude", ".claude/projects", "*/*.jsonl"),
         ("Cursor", ".cursor/projects", "*/agent-transcripts/**/*.jsonl"),
+        (
+            "Gemini",
+            ".gemini/antigravity-cli/brain",
+            "*/.system_generated/logs/transcript.jsonl",
+        ),
+        ("Gemini", ".gemini/tmp", "*/chats/session-*.json*"),
     ]
     results = []
     keep = set()
@@ -243,6 +324,8 @@ def scan(home, cache):
             continue
         files = []
         for p in root.glob(pattern):
+            if p.suffix not in (".json", ".jsonl"):
+                continue
             try:
                 if p.resolve() != p:
                     continue

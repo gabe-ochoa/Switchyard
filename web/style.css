@@ -1043,3 +1043,44 @@ select:hover {
     padding: 0 8px;
   }
 }
+
+.Gemini {
+  color: #9adbd8;
+  background: #203638;
+}
+.providers {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.providers button {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  padding: 0 5px;
+  min-height: 44px;
+}
+.providers button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #352820;
+}
+#model {
+  width: 100%;
+  font-size: 16px;
+  height: 46px;
+}
+#send {
+  width: 100%;
+  min-height: 44px;
+}
+@media (max-width: 365px) {
+  .providers button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .providers svg {
+    width: 14px;
+    height: 14px;
+  }
+}

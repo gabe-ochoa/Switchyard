@@ -35,15 +35,27 @@ const assert = require("node:assert/strict");
           !document.querySelector("#lane").disabled,
       );
       await p.click("#question");
+      const family =
+        name === "phone" ? "Gemini" : name === "desktop" ? "Codex" : "Claude";
+      await p.click('[data-family="' + family + '"]');
+      assert.match(
+        await p.inputValue("#model"),
+        new RegExp("^" + family + "/"),
+      );
+      assert.equal(await p.innerText("#send"), "Send to " + family);
+      await snap("chooser");
       await p.fill("textarea", "What is ready?");
       await p.click("#send");
       await p.waitForSelector("#answer .bubble");
       assert.match(await p.innerText("#answer"), /Demo answer/);
+      assert.match(await p.innerText("#answer"), new RegExp(family));
       await p.click("#modal .close");
       await p.click("#detail .close");
       await p.click('[href="#work"]');
       await p.waitForSelector(".lane");
-      await p.waitForFunction(() => !document.querySelector("#toast").textContent);
+      await p.waitForFunction(
+        () => !document.querySelector("#toast").textContent,
+      );
       await snap("board");
       await p.click('[href="#pulls"]');
       await p.waitForSelector(".pr");
@@ -51,6 +63,8 @@ const assert = require("node:assert/strict");
       await p.waitForSelector("meter");
       await snap("usage");
       await p.click('[href="#sessions"]');
+      await p.selectOption("#source", "Gemini");
+      assert.equal(await p.locator(".row").count(), 1);
       await p.fill("#search", "webhook");
       assert.equal(await p.locator(".row").count(), 1);
       assert.deepEqual(errors, []);

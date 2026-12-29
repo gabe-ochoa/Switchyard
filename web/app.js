@@ -27,6 +27,7 @@ const paths = {
   Claude:
     "M2 12h20M12 2v20M5 5l14 14M5 19 19 5M3 8l18 8M8 3l8 18M3 16l18-8M8 21l8-18",
   Codex: "M12 2 21 7v10l-9 5-9-5V7z M8 9l3 3-3 3m5 0h3",
+  Gemini: "M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z",
   Cursor: "M12 2 22 8l-3 12-7 2-9-6V6z M3 6l16 14-4-10z",
   copy: "M8 8h12v13H8zM4 16V3h12",
 };
@@ -511,7 +512,7 @@ async function openSession(id, update = false) {
     (s.stale || !online ? "disabled" : "") +
     ">" +
     icon("ask") +
-    "Ask Claude</button></div>";
+    "Ask AI</button></div>";
   detailVersion = version;
   if (!detail.open) detail.showModal();
   detail.scrollTop = update ? (near ? detail.scrollHeight : pos) : 0;
@@ -547,35 +548,108 @@ async function openSession(id, update = false) {
       }
     };
 }
+function modelName(id) {
+  const [provider, name] = id.split("/");
+  return provider + " · " + (name === "default" ? "Default" : name);
+}
 async function ask(rows, fork = false) {
   const ids = rows
     .filter((s) => !s.stale)
     .slice(0, 8)
     .map((s) => s.id);
+  const title = fork ? "Fork in Claude" : "Ask AI";
+  show(
+    top(title) +
+      '<div class="pad" id="preparing">Loading available models…</div>',
+  );
+  const pending = $("#preparing");
   try {
     const preview = await api("preview", { ids });
+    if (!pending.isConnected || !modal.open) return;
+    const models = preview.models.filter(
+      (m) => !fork || m === "Claude/default",
+    );
+    const families = ["Claude", "Codex", "Gemini"];
+    if (!models.length)
+      throw Error(
+        "No compatible models available. Check the clients on the hub.",
+      );
+    const chooser = fork
+      ? ""
+      : '<div class="providers">' +
+        families
+          .map(
+            (f) =>
+              '<button data-family="' +
+              f +
+              '" ' +
+              (models.some((m) => m.startsWith(f + "/")) ? "" : "disabled") +
+              ">" +
+              icon(f) +
+              f +
+              "</button>",
+          )
+          .join("") +
+        '</div><select id="model" aria-label="Answer model"></select>';
     show(
-      top(fork ? "Fork in Claude" : "Ask Claude") +
-        '<div class="pad"><p>' +
+      top(title) +
+        '<div class="pad">' +
+        chooser +
+        "<details><summary>" +
         (fork
           ? esc(rows[0].title)
-          : ids.length + " recent session" + (ids.length === 1 ? "" : "s")) +
-        "</p><details><summary>Review excerpts</summary><pre>" +
+          : "Review excerpts from " +
+            ids.length +
+            " session" +
+            (ids.length === 1 ? "" : "s")) +
+        "</summary><pre>" +
         esc(preview.excerpt) +
-        '</pre></details><p class="muted">' +
-        (fork
-          ? "Claude will resume a separate copy using the full saved session, including tool history beyond this preview. Tools are disabled. The original stays unchanged."
-          : data.demo
-            ? "Demo answers stay on this device."
-            : "Claude receives these excerpts and your question in a separate chat with tools disabled. The original sessions stay unchanged.") +
-        '</p><textarea maxlength="1200" aria-label="Question" placeholder="What still needs my attention?"></textarea><p class="errorText"></p><button class="primary" id="send">Send to Claude</button></div>',
+        '</pre></details><p class="muted" id="disclosure"></p>' +
+        '<textarea maxlength="1200" aria-label="Question" placeholder="What still needs my attention?"></textarea><p class="errorText" role="alert"></p><button class="primary" id="send"></button></div>',
     );
-    let request = crypto.randomUUID();
-    $("#send").onclick = async (e) => {
-      const button = e.currentTarget;
-      const question = $("textarea").value.trim();
-      if (!question) return $("textarea").focus();
+    const button = $("#send"),
+      options = $("#model"),
+      field = $("textarea"),
+      err = $(".errorText");
+    const choices = [...modal.querySelectorAll("[data-family]")];
+    const currentModel = () => (fork ? "Claude/default" : options.value);
+    function select(f) {
+      for (const b of choices)
+        b.setAttribute("aria-pressed", b.dataset.family === f);
+      if (!fork) {
+        options.innerHTML = models
+          .filter((m) => m.startsWith(f + "/"))
+          .map(
+            (m) =>
+              '<option value="' +
+              esc(m) +
+              '">' +
+              esc(m.split("/")[1].replace(/^default$/, "Default")) +
+              "</option>",
+          )
+          .join("");
+      }
+      button.textContent = "Send to " + f;
+      $("#disclosure").textContent = data.demo
+        ? "Demo answers use sample data and stay on this device."
+        : fork
+          ? "Claude uses a separate copy of the full saved chat, including tool history beyond this preview. Tools are disabled."
+          : f === "Gemini"
+            ? "Google receives the excerpts and your question. Antigravity saves a local chat history on the hub."
+            : (f === "Codex" ? "OpenAI" : "Anthropic") +
+              " receives the excerpts and your question in a separate turn with tools disabled.";
+    }
+    choices.forEach((b) => (b.onclick = () => select(b.dataset.family)));
+    select(models[0].split("/")[0]);
+    const request = crypto.randomUUID();
+    button.onclick = async () => {
+      const question = field.value.trim();
+      if (!question) return field.focus();
+      const model = currentModel();
       button.disabled = true;
+      field.readOnly = true;
+      if (options) options.disabled = true;
+      choices.forEach((b) => (b.disabled = true));
       sessionStorage.setItem("last", request);
       try {
         await api("ask", {
@@ -584,20 +658,22 @@ async function ask(rows, fork = false) {
           question,
           request,
           confirmed: true,
+          model,
           fork: fork ? rows[0].uid : null,
         });
-        receipt(request);
-      } catch (err) {
-        $(".errorText").textContent = err.message;
-        button.disabled = false;
+        if (button.isConnected && modal.open) receipt(request);
+      } catch (error) {
+        err.textContent =
+          error.message +
+          " Check Last answer under Hosts before submitting again.";
       }
     };
-  } catch (err) {
-    toast(err.message);
+  } catch (error) {
+    if (pending.isConnected) pending.textContent = error.message;
   }
 }
 async function receipt(id) {
-  show(top("Claude") + '<div class="pad" id="answer">Checking…</div>');
+  show(top("Answer") + '<div class="pad" id="answer">Checking…</div>');
   const box = $("#answer");
   async function check() {
     if (!modal.open || !box.isConnected) return;
@@ -605,6 +681,8 @@ async function receipt(id) {
       const job = await api("job/" + id);
       box.innerHTML =
         '<div class="muted">' +
+        esc(modelName(job.model)) +
+        " · " +
         esc(job.status) +
         '</div><div class="bubble"><p>' +
         esc(job.answer || "Waiting for a response…") +
@@ -631,7 +709,7 @@ $("#sync").onclick = async () => {
   await refresh();
   toast(online ? "Updated" : "Disconnected");
 };
-$("#ask").innerHTML = icon("ask") + "Ask Claude";
+$("#ask").innerHTML = icon("ask") + "Ask AI";
 $("#ask").onclick = () => ask(visible);
 $("#auto").onclick = () => {
   auto = !auto;

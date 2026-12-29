@@ -30,7 +30,7 @@ class Actions(unittest.TestCase):
         self.done = threading.Event()
         self.addCleanup(self.done.set)
 
-        def fake(prompt):
+        def fake(prompt, resume, model):
             self.sent.append(prompt)
             self.done.wait(2)
             return "Answer"
@@ -44,6 +44,7 @@ class Actions(unittest.TestCase):
             "version": preview["version"],
             "confirmed": True,
             "question": "Check?",
+            "model": "Claude/default",
         }
 
     def test_denials(self):
