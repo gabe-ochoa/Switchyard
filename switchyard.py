@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 from collector import UUID, clean, digest, scan
-from providers import DEFAULT, DEMO, answer, available
+from providers import DEFAULT, DEMO, answer, available, unavailable
 from proxy import from_serve
 
 BASE = Path(__file__).resolve().parent
@@ -426,7 +426,10 @@ class App:
             self.db.move(q["id"], q["lane"], q["rev"])
             return {"ok": True}
         elif path == "/api/preview":
-            return dict(context(rows, q["ids"]), models=self.models())
+            models = self.models()
+            return dict(
+                context(rows, q["ids"]), models=models, unavailable=unavailable(models)
+            )
         elif path == "/api/ask":
             rid = q["request"]
             if not UUID.fullmatch(rid) or q.get("confirmed") is not True:
@@ -578,12 +581,14 @@ def main():
         return
     if args.mode == "doctor":
         rows = scan(Path.home().resolve(), {})
+        models = available()
         print(
             json.dumps(
                 {
                     "sessions": len(rows),
                     "agents": sorted({x["agent"] for x in rows}),
-                    "models": available(),
+                    "models": models,
+                    "unavailable": unavailable(models),
                 }
             )
         )

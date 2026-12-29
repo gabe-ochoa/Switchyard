@@ -123,7 +123,10 @@ async function api(path, body) {
       : { cache: "no-store" },
   );
   const x = await r.json();
-  if (!r.ok) throw Error(x.error || "Request failed.");
+  if (!r.ok)
+    throw Object.assign(Error(x.error || "Request failed."), {
+      status: r.status,
+    });
   return x;
 }
 const top = (title) =>
@@ -570,9 +573,13 @@ async function ask(rows, fork = false) {
       (m) => !fork || m === "Claude/default",
     );
     const families = ["Claude", "Codex", "Gemini"];
+    const missing = Object.values(preview.unavailable || {})
+      .map(esc)
+      .join(" ");
     if (!models.length)
       throw Error(
-        "No compatible models available. Check the clients on the hub.",
+        "No compatible models available. Check the clients on the hub. " +
+          missing,
       );
     const chooser = fork
       ? ""
@@ -590,7 +597,8 @@ async function ask(rows, fork = false) {
               "</button>",
           )
           .join("") +
-        '</div><select id="model" aria-label="Answer model"></select>';
+        '</div><select id="model" aria-label="Answer model"></select>' +
+        (missing ? '<p class="muted">' + missing + "</p>" : "");
     show(
       top(title) +
         '<div class="pad">' +
@@ -612,6 +620,7 @@ async function ask(rows, fork = false) {
       field = $("textarea"),
       err = $(".errorText");
     const choices = [...modal.querySelectorAll("[data-family]")];
+    const enabled = choices.filter((b) => !b.disabled);
     const currentModel = () => (fork ? "Claude/default" : options.value);
     function select(f) {
       for (const b of choices)
@@ -650,6 +659,7 @@ async function ask(rows, fork = false) {
       field.readOnly = true;
       if (options) options.disabled = true;
       choices.forEach((b) => (b.disabled = true));
+      const previous = sessionStorage.getItem("last");
       sessionStorage.setItem("last", request);
       try {
         await api("ask", {
@@ -663,6 +673,18 @@ async function ask(rows, fork = false) {
         });
         if (button.isConnected && modal.open) receipt(request);
       } catch (error) {
+        if (error.status === 400 || error.status === 409) {
+          if (sessionStorage.getItem("last") === request) {
+            if (previous) sessionStorage.setItem("last", previous);
+            else sessionStorage.removeItem("last");
+          }
+          button.disabled = false;
+          field.readOnly = false;
+          if (options) options.disabled = false;
+          enabled.forEach((b) => (b.disabled = false));
+          err.textContent = error.message;
+          return;
+        }
         err.textContent =
           error.message +
           " Check Last answer under Hosts before submitting again.";

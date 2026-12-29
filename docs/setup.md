@@ -31,7 +31,7 @@ Optional SSH peers require an existing, verified SSH alias and a compatible Pyth
 
 Open Ask AI on a session or filtered list. Choose a provider and model, review the exact excerpts, then send. The app uses your existing account on the Mac. The CLI must be installed in `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`. A listed model may still require login or available quota.
 
-* Codex reads visible GPT models from the local Codex catalog. Open Codex first if the catalog is missing.
+* Codex requires CLI 0.174.0, the version tested with the tool restrictions. Other versions disable Codex answers until verified. Switchyard reads visible GPT models from the local Codex catalog. Open Codex first if the catalog is missing.
 * Claude offers the CLI default, Sonnet and Opus. Full-history forks always use Claude.
 * Gemini uses Google's Antigravity CLI (`agy`). The list comes from `agy models`. The adapter requires a subscription configuration without custom agents, hooks, MCP servers or plugins. It disables paid credit fallback. Reading Gemini CLI history does not require Antigravity.
 
@@ -39,9 +39,9 @@ The session filter controls which conversations you see. The model picker contro
 
 ## Data coverage and privacy
 
-Switchyard reads up to 60 recent files per source. It supports Claude Code, Codex, Antigravity transcripts and Gemini CLI chat files. It skips Codex automatic review threads and reads one primary Antigravity transcript per chat. Large Gemini CLI JSON files over 6 MiB are skipped. Cursor support has only been tested with fixtures. Large files use a bounded head and tail. A session shows up to 24 messages of 4,000 characters each. Tool payloads, reasoning and sidechain messages are excluded. Redaction catches some credential formats and can miss secrets. Check the preview before sharing text with Claude.
+Switchyard reads up to 60 recent files per source. It supports Claude Code, Codex, Antigravity transcripts and Gemini CLI chat files. It skips Codex automatic review threads and reads one primary Antigravity transcript per chat. Large Gemini CLI JSON files over 6 MiB are skipped. Cursor support has only been tested with fixtures. Large files use a bounded head and tail. A session shows up to 24 messages of 4,000 characters each. Tool payloads, reasoning and sidechain messages are excluded. Redaction catches some credential formats and can miss secrets. Check the preview before sharing text with the selected provider.
 
-Questions can include up to eight sessions. A fork includes the full saved Claude context, including tool history outside the preview. Claude uses a separate turn without tools or session persistence. Codex runs an ephemeral read-only turn. Antigravity stores local history for Gemini questions. Switchyard hides its own Antigravity helper turns from the list. The provider may still retain data under your account terms.
+Questions can include up to eight sessions. A fork includes the full saved Claude context, including tool history outside the preview. Claude uses a separate turn without tools or session persistence. Codex runs an ephemeral read-only turn with tool features disabled. Switchyard also checks the returned events for tool activity. That check runs after the turn and cannot prevent a tool call. Antigravity stores local history for Gemini questions. Switchyard hides its own Antigravity helper turns from the list. The provider may still retain data under your account terms.
 
 The service keeps recent conversations in memory. The board, request hashes and answer receipts live in SQLite under `~/.local/share/switchyard`. Answers remain on disk. The browser stores the latest request ID in the tab. Reopen the last answer from the host menu if you lose a response. The hub never automatically retries a request with an uncertain outcome.
 

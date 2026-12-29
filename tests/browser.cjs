@@ -44,6 +44,16 @@ const assert = require("node:assert/strict");
       );
       assert.equal(await p.innerText("#send"), "Send to " + family);
       await snap("chooser");
+      await p.route(
+        "**/api/ask",
+        (r) => r.fulfill({ status: 409, json: { error: "Busy" } }),
+        { times: 1 },
+      );
+      await p.fill("textarea", "Try this");
+      await p.click("#send");
+      await p.waitForSelector("#send:enabled");
+      assert.equal(await p.innerText(".errorText"), "Busy");
+      assert.equal(await p.isEnabled("#model"), true);
       await p.fill("textarea", "What is ready?");
       await p.click("#send");
       await p.waitForSelector("#answer .bubble");

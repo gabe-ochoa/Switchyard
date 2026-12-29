@@ -242,3 +242,122 @@ class Models(unittest.TestCase):
             time.sleep(0.01)
         self.assertEqual(self.app.api("/api/ask", q)["status"], "failed")
         self.assertEqual(self.sent, ["Gemini/gemini-demo"])
+
+    def test_native_adapters(self):
+        from unittest.mock import patch
+
+        import providers as p
+
+        with (
+            patch.object(p, "executable", side_effect=lambda name: name),
+            patch.object(p.subprocess, "check_output", return_value=p.CODEX_VERSION),
+            patch.object(p.subprocess, "Popen") as start,
+            patch.object(Path, "home", return_value=self.home),
+        ):
+            proc = start.return_value.__enter__.return_value
+            proc.returncode = 0
+            proc.communicate.return_value = (b"ok\xff", None)
+            self.assertEqual(p.answer("test", model="Claude/sonnet"), "ok\ufffd")
+            args = start.call_args.args[0]
+            self.assertEqual(args[-2:], ["--model", "sonnet"])
+            self.assertEqual(args[args.index("--tools") + 1], "")
+            self.assertIn("--safe-mode", args)
+            catalog = self.home / ".codex/models_cache.json"
+            catalog.parent.mkdir()
+            catalog.write_text(
+                json.dumps(
+                    {
+                        "models": [
+                            {
+                                "slug": "gpt-1",
+                                "visibility": "list",
+                                "supported_in_api": True,
+                            }
+                        ]
+                    }
+                )
+            )
+            proc.communicate.return_value = (
+                b'{"type":"item.completed","item":{"type":"agent_message","text":"OK"}}\n{"type":"turn.completed"}',
+                None,
+            )
+            self.assertEqual(p.answer("test", model="Codex/gpt-1"), "OK")
+            args = start.call_args.args[0]
+            self.assertEqual(
+                args[:14],
+                [
+                    "codex",
+                    "--no-daemon",
+                    "-a",
+                    "never",
+                    "exec",
+                    "--strict-config",
+                    "--ignore-user-config",
+                    "--ignore-rules",
+                    "--ephemeral",
+                    "--skip-git-repo-check",
+                    "--sandbox",
+                    "read-only",
+                    "--json",
+                    "--model",
+                ],
+            )
+            self.assertEqual(args[14], "gpt-1")
+            for feature in [
+                "shell_tool",
+                "unified_exec",
+                "multi_agent",
+                "apps",
+                "hooks",
+                "code_mode_host",
+            ]:
+                self.assertEqual(args[args.index(feature) - 1], "--disable")
+            self.assertEqual(args[-1], "-")
+            with (
+                patch.object(
+                    p.subprocess, "check_output", return_value="codex-cli unknown"
+                ),
+                self.assertRaises(ValueError),
+            ):
+                p.answer("test", model="Codex/gpt-1")
+            with self.assertRaises(KeyError):
+                p.answer("test", model="Codex/gpt-2")
+            proc.communicate.return_value = (
+                b'{"event":"init","init":{"model":"demo","permission_mode":"request-review"}}\n{"event":"result","result":{"num_turns":1,"status":"SUCCESS","response":"OK"}}',
+                None,
+            )
+            with patch.object(p, "gemini_models", return_value=("demo",)):
+                self.assertEqual(p.answer("test", model="Gemini/demo"), "OK")
+            args = start.call_args.args[0]
+            self.assertEqual(
+                args[:5], ["agy", "--agent", "mobile-answer", "--model", "demo"]
+            )
+            self.assertFalse(
+                json.loads(args[args.index("--settings") + 1])["useG1Credits"]
+            )
+            message = json.loads(proc.communicate.call_args.args[0])["message"][
+                "content"
+            ]
+            self.assertEqual(message, "Switchyard detached question. test")
+            logs = (
+                self.home
+                / ".gemini/antigravity-cli/brain"
+                / str(uuid.uuid4())
+                / ".system_generated/logs"
+            )
+            logs.mkdir(parents=True)
+            (logs / "transcript.jsonl").write_text(
+                json.dumps(
+                    {
+                        "type": "USER_INPUT",
+                        "source": "USER_EXPLICIT",
+                        "content": "<USER_REQUEST>\n"
+                        + message
+                        + "\n</USER_REQUEST>\n<ADDITIONAL_METADATA>hidden</ADDITIONAL_METADATA>",
+                    }
+                )
+                + "\n"
+            )
+            self.assertEqual(scan(self.home, {}), [])
+            (self.home / ".gemini/settings.json").write_text('{"hooks":{"x":true}}')
+            self.assertFalse(p.google_clean())
