@@ -1,0 +1,65 @@
+const { chromium, webkit } = require("playwright");
+const assert = require("node:assert/strict");
+(async () => {
+  for (const [name, engine, width, height] of [
+    ["phone", webkit, 390, 844],
+    ["desktop", chromium, 1390, 890],
+    ["small", webkit, 320, 680],
+  ]) {
+    const browser = await engine.launch();
+    try {
+      const p = await browser.newPage({
+        viewport: { width, height },
+        isMobile: width < 700,
+        hasTouch: width < 700,
+      });
+      const errors = [];
+      p.on("pageerror", (e) => errors.push(e.message));
+      p.setDefaultTimeout(4500);
+      await p.goto("http://127.0.0.1:8766");
+      await p.waitForSelector(".row");
+      const snap = async (n) =>
+        p.screenshot({ path: ".local/" + name + n + ".png" });
+      await snap("");
+      assert.equal(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+        width,
+      );
+      await p.locator(".row").first().click();
+      await p.waitForSelector("#lane");
+      await snap("detail");
+      await p.selectOption("#lane", "Doing");
+      await p.waitForFunction(
+        () =>
+          document.querySelector("#lane")?.value === "Doing" &&
+          !document.querySelector("#lane").disabled,
+      );
+      await p.click("#question");
+      await p.fill("textarea", "What is ready?");
+      await p.click("#send");
+      await p.waitForSelector("#answer .bubble");
+      assert.match(await p.innerText("#answer"), /Demo answer/);
+      await p.click("#modal .close");
+      await p.click("#detail .close");
+      await p.click('[href="#work"]');
+      await p.waitForSelector(".lane");
+      await p.waitForFunction(() => !document.querySelector("#toast").textContent);
+      await snap("board");
+      await p.click('[href="#pulls"]');
+      await p.waitForSelector(".pr");
+      await p.click('[href="#usage"]');
+      await p.waitForSelector("meter");
+      await snap("usage");
+      await p.click('[href="#sessions"]');
+      await p.fill("#search", "webhook");
+      assert.equal(await p.locator(".row").count(), 1);
+      assert.deepEqual(errors, []);
+      console.log(name, "ok");
+    } finally {
+      await browser.close();
+    }
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

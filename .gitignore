@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.DS_Store
+.local/
+
+.ruff_cache/
+node_modules/
+*.sqlite*
+*.db
+*.log
+*.sock
+*.jsonl
+.env
+.env.*

@@ -1,0 +1,6 @@
+[verification]
+checks = [
+  { name = "whitespace", argv = ["git", "diff", "--check", "HEAD"], timeout = 15 },
+  { name = "runtime", argv = ["/usr/bin/python3", "-m", "unittest"], timeout = 60 },
+  { name = "frontend", argv = ["node", "--check", "web/app.js"], timeout = 20 },
+]

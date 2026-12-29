@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#141518" />
+    <title>Switchyard</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="manifest" href="/app.webmanifest" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="#sessions" class="brand"
+        ><img src="/mark.svg" width="32" height="32" alt="" />Switchyard</a
+      >
+      <nav></nav>
+      <div class="tools">
+        <button id="sync" aria-label="Refresh"></button
+        ><button id="machines"></button>
+      </div>
+    </header>
+    <main>
+      <div id="banner" role="status"></div>
+      <div id="heading">
+        <h1>Sessions</h1>
+        <span id="count"></span><button class="primary" id="ask"></button>
+      </div>
+      <div id="filters">
+        <label class="search"
+          ><span></span
+          ><input
+            id="search"
+            aria-label="Search sessions"
+            type="search"
+            placeholder="Search sessions or projects…"
+          /><kbd>/</kbd></label
+        >
+        <select id="source" aria-label="Agent">
+          <option value="">All agents</option>
+          <option>Claude</option>
+          <option>Codex</option>
+          <option>Cursor</option>
+        </select>
+        <select id="host" aria-label="Machine">
+          <option value="">All hosts</option>
+        </select>
+        <button id="auto" aria-pressed="false">Automation</button>
+      </div>
+      <div id="content"></div>
+    </main>
+    <dialog id="detail"></dialog>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

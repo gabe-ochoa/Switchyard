@@ -1,0 +1,16 @@
+name: Feature request
+description: Describe a decision that Switchyard could help you make.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What were you trying to do?
+      description: Use a fictional example. Leave out real session content and account details.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a useful result look like?
+    validations:
+      required: true
