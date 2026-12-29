@@ -18,6 +18,7 @@
       <a href="#sessions" class="brand"
         ><img src="/mark.svg" width="32" height="32" alt="" />Switchyard</a
       >
+      <span id="demo" hidden>Demo</span>
       <nav></nav>
       <div class="tools">
         <button id="sync" aria-label="Refresh"></button
@@ -37,9 +38,14 @@
             id="search"
             aria-label="Search sessions"
             type="search"
-            placeholder="Search sessions or projects…"
+            placeholder="Search"
           /><kbd>/</kbd></label
         >
+        <button
+          id="filterButton"
+          aria-expanded="false"
+          aria-controls="source host auto"
+        ></button>
         <select id="source" aria-label="Agent">
           <option value="">All agents</option>
           <option>Claude</option>
@@ -54,7 +60,7 @@
       </div>
       <div id="content"></div>
     </main>
-    <dialog id="detail"></dialog>
+    <dialog id="detail" aria-label="Session conversation"></dialog>
     <dialog id="modal"></dialog>
     <div id="toast" role="status"></div>
   </body>

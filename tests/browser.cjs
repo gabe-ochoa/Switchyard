@@ -79,6 +79,7 @@ const assert = require("node:assert/strict");
       await p.waitForSelector("meter");
       await snap("usage");
       await p.click('[href="#sessions"]');
+      if (await p.isVisible("#filterButton")) await p.click("#filterButton");
       await p.selectOption("#source", "Gemini");
       assert.equal(await p.locator(".row").count(), 1);
       await p.fill("#search", "webhook");

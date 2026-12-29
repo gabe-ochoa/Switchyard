@@ -18,3 +18,4 @@ verify:
 browser:
 	mkdir -p .local
 	node tests/browser.cjs
+	node tests/duo.cjs

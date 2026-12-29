@@ -16,6 +16,8 @@ const paths = {
   Usage: "M4 20h16M6 16v-5m6 5V4m6 12V8",
   ask: "M4 5h16v12H10l-6 4z M8 10h8m-8 3h4",
   search: "M15 15l5 5M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0",
+  filters:
+    "M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
   sync: "M20 6v5h-5M4 18v-5h5M4.8 8A8 8 0 0 1 20 11M4 13a8 8 0 0 0 15.2 3",
   folder: "M3 6h7l2 2h9v11H3z",
   branch:
@@ -101,6 +103,7 @@ let data = { sessions: [], hosts: [] },
   busy = false,
   current = "",
   detailVersion = "",
+  selection = 0,
   timer;
 const detail = $("#detail"),
   modal = $("#modal");
@@ -135,7 +138,17 @@ const top = (title) =>
   '</h3><button class="close" aria-label="Close" data-close>' +
   icon("close") +
   "</button></div>";
+// Safari can shrink the visual viewport without resizing the page when typing.
+function fitSheet() {
+  const v = window.visualViewport;
+  if (!v || v.scale !== 1) return;
+  modal.style.setProperty("--visible-height", v.height + "px");
+  modal.style.setProperty("--visual-top", v.offsetTop + "px");
+}
+window.visualViewport?.addEventListener("resize", fitSheet);
+window.visualViewport?.addEventListener("scroll", fitSheet);
 function show(html) {
+  fitSheet();
   if (modal.contains($("#toast"))) document.body.append($("#toast"));
   modal.innerHTML = html;
   if (!modal.open) modal.showModal();
@@ -163,8 +176,9 @@ function row(s) {
       : "") +
     "<i>·</i><span>" +
     icon("host") +
+    '<b class="clip">' +
     esc(s.host) +
-    "</span>" +
+    "</b></span>" +
     (s.automated ? "<i>·</i><span>Auto</span>" : "") +
     "</span></span>" +
     pill(s) +
@@ -370,6 +384,13 @@ function render() {
     if (focused)
       $('[data-open="' + focused + '"]')?.focus({ preventScroll: true });
   }
+  markSelection();
+  const active = [$("#source").value, $("#host").value, auto].filter(
+    Boolean,
+  ).length;
+  $("#filterButton").innerHTML =
+    icon("filters") + "Filters" + (active ? " · " + active : "");
+  $("#filterButton").classList.toggle("applied", !!active);
   $("h1").textContent = views[tab];
   $("#count").textContent =
     tab === "Pulls"
@@ -377,8 +398,8 @@ function render() {
       : visible.length;
   $("#auto").setAttribute("aria-pressed", auto);
   $("#ask").disabled = !visible.some((s) => !s.stale) || !online;
+  $("#demo").hidden = !data.demo;
   $("#banner").textContent = [
-    data.demo ? "Demo" : "",
     !online
       ? "Disconnected. Showing the last update."
       : data.hosts.some((h) => !h.online)
@@ -417,22 +438,54 @@ async function refresh() {
     '<i class="dot ' +
     (online && data.hosts.every((h) => h.online) ? "good" : "warn") +
     '"></i>' +
+    '<span class="clip">' +
     (data.hosts.length === 1
       ? esc(data.hosts[0].host)
-      : data.hosts.length + " hosts");
+      : data.hosts.length + " hosts") +
+    "</span>";
   render();
   if (detail.open && current) await openSession(current, true);
 }
+const wide = matchMedia("(min-width: 640px) and (max-width: 1100px)");
+function markSelection() {
+  for (const row of document.querySelectorAll(".row[data-open]")) {
+    if (detail.open && current === row.dataset.open)
+      row.setAttribute("aria-current", "true");
+    else row.removeAttribute("aria-current");
+  }
+}
+function layoutDetail() {
+  if (modal.open) return;
+  const split = wide.matches && tab === "Sessions";
+  if (detail.open && split !== detail.matches(":modal")) return;
+  const pos = detail.scrollTop;
+  const atEnd = pos > 0 && detail.scrollHeight - pos - detail.clientHeight < 32;
+  if (detail.open) detail.close();
+  if (split) detail.show();
+  else detail.showModal();
+  markSelection();
+  detail.scrollTop = atEnd ? detail.scrollHeight : pos;
+  if (split) {
+    const selected = $(".row[aria-current]");
+    if (
+      selected &&
+      (selected.getBoundingClientRect().bottom > innerHeight ||
+        selected.getBoundingClientRect().top <
+          $("header").getBoundingClientRect().bottom)
+    )
+      selected.scrollIntoView({ block: "nearest" });
+  }
+}
+wide.addEventListener("change", () => {
+  if (detail.open) layoutDetail();
+});
 async function openSession(id, update = false) {
   const s = data.sessions.find((x) => x.id === id);
   if (!s) {
     detail.close();
     return;
   }
-  if (!update) {
-    current = id;
-    detailVersion = "";
-  }
+  const ticket = update ? selection : ++selection;
   const version = [
     id,
     s.revision,
@@ -448,7 +501,10 @@ async function openSession(id, update = false) {
   )
     return;
   const x = await api("session/" + id);
-  if (current !== id) return;
+  if (ticket !== selection || (update && (!detail.open || id !== current)))
+    return;
+  if (!update && modal.open) return;
+  current = id;
   const pos = detail.scrollTop,
     near = detail.scrollHeight - pos - detail.clientHeight < 70;
   if (detail.contains($("#toast"))) document.body.append($("#toast"));
@@ -461,11 +517,11 @@ async function openSession(id, update = false) {
         esc(s.host) +
         "</span>",
     ) +
-    '<div class="pad"><div class="split">' +
+    '<div class="pad"><div class="info"><div class="split activity">' +
     pill(s) +
     "<small>" +
     age(s.updated) +
-    "</small></div><br><h2>" +
+    "</small></div><h2>" +
     esc(s.title) +
     '</h2><p class="muted">' +
     esc([s.project, s.branch, s.model].filter(Boolean).join(" / ")) +
@@ -496,7 +552,7 @@ async function openSession(id, update = false) {
     (s.forkable && online ? '<button id="fork">Fork in Claude</button>' : "") +
     "</div>" +
     s.prs.filter(valid).map(link).join("") +
-    "<h3>Conversation</h3>" +
+    "</div><div class=messages><h3>Conversation</h3>" +
     (s.partial ? "<small>Partial history</small>" : "") +
     x.messages
       .map(
@@ -510,14 +566,15 @@ async function openSession(id, update = false) {
           "</p></div>",
       )
       .join("") +
-    "</div>" +
+    "</div></div>" +
     '<div class="foot split"><button id="latest">Latest message</button><button class="primary" id="question" ' +
     (s.stale || !online ? "disabled" : "") +
     ">" +
     icon("ask") +
     "Ask AI</button></div>";
   detailVersion = version;
-  if (!detail.open) detail.showModal();
+  if (!detail.open) layoutDetail();
+  else if (!update) markSelection();
   detail.scrollTop = update ? (near ? detail.scrollHeight : pos) : 0;
   $("#latest").onclick = () =>
     detail.scrollTo({ top: detail.scrollHeight, behavior: "smooth" });
@@ -717,6 +774,8 @@ async function receipt(id) {
   check();
 }
 function route() {
+  selection++;
+  if (detail.open && !modal.open) detail.close();
   tab =
     Object.keys(views).find((k) => location.hash === "#" + k.toLowerCase()) ||
     "Sessions";
@@ -731,13 +790,17 @@ $("#sync").onclick = async () => {
   await refresh();
   toast(online ? "Updated" : "Disconnected");
 };
-$("#ask").innerHTML = icon("ask") + "Ask AI";
+$("#ask").innerHTML = icon("ask") + "<span>Ask AI</span><span>Ask list</span>";
 $("#ask").onclick = () => ask(visible);
 $("#auto").onclick = () => {
   auto = !auto;
   render();
 };
 $("#filters").oninput = render;
+$("#filterButton").onclick = (event) => {
+  const b = event.currentTarget;
+  b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true");
+};
 $("#machines").onclick = () =>
   show(
     top("Hosts") +
@@ -781,7 +844,13 @@ document.addEventListener("click", (e) => {
 });
 for (const d of [detail, modal]) {
   d.onclose = () => {
-    if (d === detail) current = "";
+    // A resize can close and reopen the same dialog before close is delivered.
+    if (d.open) return;
+    if (d === detail) {
+      selection++;
+      current = "";
+      markSelection();
+    } else if (detail.open) layoutDetail();
     if (d.contains($("#toast"))) document.body.append($("#toast"));
     d.replaceChildren();
   };
@@ -791,6 +860,13 @@ for (const d of [detail, modal]) {
 }
 window.onhashchange = route;
 document.onkeydown = (e) => {
+  if (
+    e.key === "Escape" &&
+    !modal.open &&
+    detail.open &&
+    !detail.matches(":modal")
+  )
+    detail.close();
   if (
     e.key === "/" &&
     !detail.open &&
